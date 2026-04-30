@@ -1,0 +1,156 @@
+import { getBuiltinModelIds, getDefaultTextModels } from '../../../src/services/model/defaults'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+
+describe('model defaults provider env mapping', () => {
+  const originalAnthropicApiKey = process.env.VITE_ANTHROPIC_API_KEY
+  const originalCloudflareApiKey = process.env.VITE_CF_API_TOKEN
+  const originalCloudflareAccountId = process.env.VITE_CF_ACCOUNT_ID
+  const originalLegacyCloudflareApiKey = process.env.CF_API_TOKEN
+  const originalLegacyCloudflareAccountId = process.env.CF_ACCOUNT_ID
+  const originalCustomApiKey = process.env.VITE_CUSTOM_API_KEY
+  const originalCustomApiBaseUrl = process.env.VITE_CUSTOM_API_BASE_URL
+  const originalCustomApiModel = process.env.VITE_CUSTOM_API_MODEL
+
+  beforeEach(() => {
+    delete process.env.VITE_ANTHROPIC_API_KEY
+    delete process.env.VITE_CF_API_TOKEN
+    delete process.env.VITE_CF_ACCOUNT_ID
+    delete process.env.CF_API_TOKEN
+    delete process.env.CF_ACCOUNT_ID
+    delete process.env.VITE_CUSTOM_API_KEY
+    delete process.env.VITE_CUSTOM_API_BASE_URL
+    delete process.env.VITE_CUSTOM_API_MODEL
+  })
+
+  afterAll(() => {
+    if (originalAnthropicApiKey === undefined) {
+      delete process.env.VITE_ANTHROPIC_API_KEY
+      return
+    }
+    process.env.VITE_ANTHROPIC_API_KEY = originalAnthropicApiKey
+
+    if (originalCloudflareApiKey === undefined) {
+      delete process.env.VITE_CF_API_TOKEN
+    } else {
+      process.env.VITE_CF_API_TOKEN = originalCloudflareApiKey
+    }
+
+    if (originalCloudflareAccountId === undefined) {
+      delete process.env.VITE_CF_ACCOUNT_ID
+    } else {
+      process.env.VITE_CF_ACCOUNT_ID = originalCloudflareAccountId
+    }
+
+    if (originalLegacyCloudflareApiKey === undefined) {
+      delete process.env.CF_API_TOKEN
+    } else {
+      process.env.CF_API_TOKEN = originalLegacyCloudflareApiKey
+    }
+
+    if (originalLegacyCloudflareAccountId === undefined) {
+      delete process.env.CF_ACCOUNT_ID
+    } else {
+      process.env.CF_ACCOUNT_ID = originalLegacyCloudflareAccountId
+    }
+
+    if (originalCustomApiKey === undefined) {
+      delete process.env.VITE_CUSTOM_API_KEY
+    } else {
+      process.env.VITE_CUSTOM_API_KEY = originalCustomApiKey
+    }
+
+    if (originalCustomApiBaseUrl === undefined) {
+      delete process.env.VITE_CUSTOM_API_BASE_URL
+    } else {
+      process.env.VITE_CUSTOM_API_BASE_URL = originalCustomApiBaseUrl
+    }
+
+    if (originalCustomApiModel === undefined) {
+      delete process.env.VITE_CUSTOM_API_MODEL
+    } else {
+      process.env.VITE_CUSTOM_API_MODEL = originalCustomApiModel
+    }
+  })
+
+  it('should include anthropic in builtin model ids', () => {
+    const builtinModelIds = getBuiltinModelIds()
+    expect(builtinModelIds).toContain('anthropic')
+  })
+
+  it('should include anthropic config and keep it disabled when api key is empty', () => {
+    const models = getDefaultTextModels()
+
+    expect(models.anthropic).toBeDefined()
+    expect(models.anthropic.providerMeta.id).toBe('anthropic')
+    expect(models.anthropic.enabled).toBe(false)
+  })
+
+  it('should enable anthropic when VITE_ANTHROPIC_API_KEY is provided', () => {
+    process.env.VITE_ANTHROPIC_API_KEY = 'test-anthropic-key'
+
+    const models = getDefaultTextModels()
+
+    expect(models.anthropic.enabled).toBe(true)
+    expect(models.anthropic.connectionConfig.apiKey).toBe('test-anthropic-key')
+  })
+
+  it('should include cloudflare in builtin model ids', () => {
+    const builtinModelIds = getBuiltinModelIds()
+    expect(builtinModelIds).toContain('cloudflare')
+  })
+
+  it('should include cloudflare config and keep it disabled when credentials are empty', () => {
+    const models = getDefaultTextModels()
+
+    expect(models.cloudflare).toBeDefined()
+    expect(models.cloudflare.providerMeta.id).toBe('cloudflare')
+    expect(models.cloudflare.enabled).toBe(false)
+  })
+
+  it('should enable cloudflare when VITE_CF_API_TOKEN and VITE_CF_ACCOUNT_ID are provided', () => {
+    process.env.VITE_CF_API_TOKEN = 'test-cloudflare-token'
+    process.env.VITE_CF_ACCOUNT_ID = 'test-cloudflare-account'
+
+    const models = getDefaultTextModels()
+
+    expect(models.cloudflare.enabled).toBe(true)
+    expect(models.cloudflare.providerMeta.corsRestricted).toBe(true)
+    expect(models.cloudflare.connectionConfig.apiKey).toBe('test-cloudflare-token')
+    expect(models.cloudflare.connectionConfig.accountId).toBe('test-cloudflare-account')
+    expect(models.cloudflare.modelMeta.id).toBe('@cf/qwen/qwen3-30b-a3b-fp8')
+  })
+
+  it('should keep cloudflare disabled when only legacy CF_* variables are provided', () => {
+    process.env.CF_API_TOKEN = 'legacy-cloudflare-token'
+    process.env.CF_ACCOUNT_ID = 'legacy-cloudflare-account'
+
+    const models = getDefaultTextModels()
+
+    expect(models.cloudflare.enabled).toBe(false)
+    expect(models.cloudflare.connectionConfig.apiKey).toBe('')
+    expect(models.cloudflare.connectionConfig.accountId).toBe('')
+  })
+
+  it('should expose the custom preset as OpenAI-compatible with chat completions by default', () => {
+    const models = getDefaultTextModels()
+
+    expect(models.custom).toBeDefined()
+    expect(models.custom.providerMeta.id).toBe('openai-compatible')
+    expect(models.custom.providerMeta.name).toBe('Custom API (OpenAI Compatible)')
+    expect(models.custom.enabled).toBe(true)
+    expect(models.custom.connectionConfig.apiKey).toBe('')
+    expect(models.custom.connectionConfig.requestStyle).toBe('chat_completions')
+  })
+
+  it('should use DeepSeek V4 Flash with thinking disabled by default', () => {
+    const models = getDefaultTextModels()
+
+    expect(models.deepseek).toBeDefined()
+    expect(models.deepseek.providerMeta.id).toBe('deepseek')
+    expect(models.deepseek.modelMeta.id).toBe('deepseek-v4-flash')
+    expect(models.deepseek.modelMeta.parameterDefinitions.map((definition) => definition.name)).toContain('thinking_type')
+    expect(models.deepseek.paramOverrides).toEqual({
+      thinking_type: 'disabled'
+    })
+  })
+})
